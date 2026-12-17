@@ -1,0 +1,365 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated Admin or Staff user profile and RBAC permissions.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "role": { "type": "string", "enum": ["admin", "staff"] },
+        "active": { "type": "boolean" },
+        "permissions": { "type": "object" },
+        "storeId": { "type": "string", "enum": ["ghani_main"] },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "role", "active", "permissions", "storeId", "createdBy", "createdAt", "updatedAt"]
+    },
+    "StaffInvite": {
+      "title": "StaffInvite",
+      "description": "Admin-managed invitation and role blueprint keyed by lowercase email.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "role": { "type": "string", "enum": ["admin", "staff"] },
+        "active": { "type": "boolean" },
+        "permissions": { "type": "object" },
+        "storeId": { "type": "string", "enum": ["ghani_main"] },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "displayName", "role", "active", "permissions", "storeId", "createdBy", "createdAt", "updatedAt"]
+    },
+    "StoreSettings": {
+      "title": "StoreSettings",
+      "description": "Store configuration, opening balances, thresholds, and receipt preferences.",
+      "type": "object",
+      "properties": {
+        "storeId": { "type": "string", "enum": ["ghani_main"] },
+        "storeName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "currency": { "type": "string", "enum": ["PKR"] },
+        "openingCash": { "type": "number" },
+        "openingBank": { "type": "number" },
+        "lowStock": { "type": "number" },
+        "remindDays": { "type": "number" },
+        "printerPaper": { "type": "string", "enum": ["58", "80", "A4"] },
+        "autoPrint": { "type": "boolean" },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["storeId", "storeName", "currency", "openingCash", "openingBank", "lowStock", "remindDays", "printerPaper", "autoPrint", "updatedBy", "createdAt", "updatedAt"]
+    },
+    "MobileDevice": {
+      "title": "MobileDevice",
+      "description": "iPhone, Android, or Keypad mobile inventory unit with IMEI tracking.",
+      "type": "object",
+      "properties": {
+        "storeId": { "type": "string", "enum": ["ghani_main"] },
+        "legacyId": { "type": "string", "maxLength": 64 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "type": { "type": "string", "enum": ["iPhone", "Android", "Keypad"] },
+        "brand": { "type": "string", "maxLength": 60 },
+        "ram": { "type": "string", "maxLength": 30 },
+        "storage": { "type": "string", "maxLength": 30 },
+        "imei": { "type": "string", "maxLength": 20 },
+        "barcode": { "type": "string", "maxLength": 64 },
+        "cost": { "type": "number" },
+        "marketPrice": { "type": "number" },
+        "salePrice": { "type": "number" },
+        "good": { "type": "number" },
+        "damage": { "type": "number" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["storeId", "name", "type", "brand", "ram", "storage", "imei", "barcode", "cost", "marketPrice", "salePrice", "good", "damage", "createdBy", "createdAt", "updatedAt"]
+    },
+    "AccessoryItem": {
+      "title": "AccessoryItem",
+      "description": "Accessory stock item with cost, default sale price, good & damage stock.",
+      "type": "object",
+      "properties": {
+        "storeId": { "type": "string", "enum": ["ghani_main"] },
+        "legacyId": { "type": "string", "maxLength": 64 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "cat": { "type": "string", "maxLength": 60 },
+        "brand": { "type": "string", "maxLength": 60 },
+        "barcode": { "type": "string", "maxLength": 64 },
+        "cost": { "type": "number" },
+        "price": { "type": "number" },
+        "good": { "type": "number" },
+        "damage": { "type": "number" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["storeId", "name", "cat", "brand", "barcode", "cost", "price", "good", "damage", "createdBy", "createdAt", "updatedAt"]
+    },
+    "SaleRecord": {
+      "title": "SaleRecord",
+      "description": "Normal Cash/Bank sale record with profit, warranty, and idempotency key.",
+      "type": "object",
+      "properties": {
+        "storeId": { "type": "string", "enum": ["ghani_main"] },
+        "date": { "type": "string", "maxLength": 60 },
+        "ts": { "type": "number" },
+        "type": { "type": "string", "enum": ["Mobile", "Accessory"] },
+        "item": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "imei": { "type": "string", "maxLength": 20 },
+        "q": { "type": "number" },
+        "payment": { "type": "string", "enum": ["Cash", "Bank", "Credit"] },
+        "defaultPrice": { "type": "number" },
+        "actualPrice": { "type": "number" },
+        "amount": { "type": "number" },
+        "profit": { "type": "number" },
+        "cost": { "type": "number" },
+        "customer": { "type": "string", "maxLength": 100 },
+        "phone": { "type": "string", "maxLength": 24 },
+        "wDays": { "type": "number" },
+        "mobileId": { "type": "string", "maxLength": 128 },
+        "itemId": { "type": "string", "maxLength": 128 },
+        "linkedAccountId": { "type": "string", "maxLength": 128 },
+        "pos": { "type": "boolean" },
+        "discount": { "type": "number" },
+        "idempotencyKey": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["storeId", "date", "ts", "type", "item", "imei", "q", "payment", "defaultPrice", "actualPrice", "amount", "profit", "cost", "customer", "phone", "wDays", "idempotencyKey", "createdBy", "createdAt", "updatedAt"]
+    },
+    "PurchaseRecord": {
+      "title": "PurchaseRecord",
+      "description": "Stock purchase record linked to inventory and optional supplier payable.",
+      "type": "object",
+      "properties": {
+        "storeId": { "type": "string", "enum": ["ghani_main"] },
+        "date": { "type": "string", "maxLength": 60 },
+        "ts": { "type": "number" },
+        "type": { "type": "string", "enum": ["Mobile", "Accessory"] },
+        "item": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "imei": { "type": "string", "maxLength": 20 },
+        "mobileId": { "type": "string", "maxLength": 128 },
+        "itemId": { "type": "string", "maxLength": 128 },
+        "q": { "type": "number" },
+        "amount": { "type": "number" },
+        "payment": { "type": "string", "enum": ["Cash", "Bank", "Credit"] },
+        "supplier": { "type": "string", "maxLength": 100 },
+        "linkedAccountId": { "type": "string", "maxLength": 128 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["storeId", "date", "ts", "type", "item", "imei", "q", "amount", "payment", "createdBy", "createdAt", "updatedAt"]
+    },
+    "DamageRecord": {
+      "title": "DamageRecord",
+      "description": "Defective/damaged stock record deducted from good stock.",
+      "type": "object",
+      "properties": {
+        "storeId": { "type": "string", "enum": ["ghani_main"] },
+        "date": { "type": "string", "maxLength": 60 },
+        "ts": { "type": "number" },
+        "type": { "type": "string", "enum": ["Mobile", "Accessory"] },
+        "item": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "imei": { "type": "string", "maxLength": 20 },
+        "q": { "type": "number" },
+        "value": { "type": "number" },
+        "reason": { "type": "string", "maxLength": 200 },
+        "mobileId": { "type": "string", "maxLength": 128 },
+        "itemId": { "type": "string", "maxLength": 128 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["storeId", "date", "ts", "type", "item", "imei", "q", "value", "reason", "createdBy", "createdAt", "updatedAt"]
+    },
+    "AccountEntry": {
+      "title": "AccountEntry",
+      "description": "Cash, Bank, Expense, Investment, Receivable, Payable, and Transfer entry.",
+      "type": "object",
+      "properties": {
+        "storeId": { "type": "string", "enum": ["ghani_main"] },
+        "date": { "type": "string", "maxLength": 60 },
+        "ts": { "type": "number" },
+        "type": { "type": "string", "enum": ["investment", "expense", "receivable", "payable", "receive", "pay", "cashIn", "cashOut", "bankIn", "bankOut", "transferCashBank", "transferBankCash"] },
+        "person": { "type": "string", "maxLength": 100 },
+        "desc": { "type": "string", "maxLength": 240 },
+        "amount": { "type": "number" },
+        "method": { "type": "string", "enum": ["Cash", "Bank", "None"] },
+        "linkedPurchaseId": { "type": "string", "maxLength": 128 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["storeId", "date", "ts", "type", "person", "desc", "amount", "method", "createdBy", "createdAt", "updatedAt"]
+    },
+    "CreditSale": {
+      "title": "CreditSale",
+      "description": "Shop Khata item-wise credit sale with proportional profit/loss recognition.",
+      "type": "object",
+      "properties": {
+        "storeId": { "type": "string", "enum": ["ghani_main"] },
+        "sourceSaleId": { "type": "string", "maxLength": 128 },
+        "date": { "type": "string", "maxLength": 60 },
+        "ts": { "type": "number" },
+        "type": { "type": "string", "enum": ["Mobile", "Accessory"] },
+        "item": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "imei": { "type": "string", "maxLength": 20 },
+        "q": { "type": "number" },
+        "customer": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "note": { "type": "string", "maxLength": 200 },
+        "mobileId": { "type": "string", "maxLength": 128 },
+        "itemId": { "type": "string", "maxLength": 128 },
+        "price": { "type": "number" },
+        "total": { "type": "number" },
+        "costTotal": { "type": "number" },
+        "totalProfit": { "type": "number" },
+        "paid": { "type": "number" },
+        "remaining": { "type": "number" },
+        "recognizedProfit": { "type": "number" },
+        "recognizedLoss": { "type": "number" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["storeId", "date", "ts", "type", "item", "imei", "q", "customer", "note", "price", "total", "costTotal", "totalProfit", "paid", "remaining", "recognizedProfit", "recognizedLoss", "createdBy", "createdAt", "updatedAt"]
+    },
+    "CreditPayment": {
+      "title": "CreditPayment",
+      "description": "Payment received against a CreditSale with proportional profit/loss snapshot.",
+      "type": "object",
+      "properties": {
+        "storeId": { "type": "string", "enum": ["ghani_main"] },
+        "date": { "type": "string", "maxLength": 60 },
+        "ts": { "type": "number" },
+        "saleId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "customer": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "item": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "amount": { "type": "number" },
+        "method": { "type": "string", "enum": ["Cash", "Bank"] },
+        "note": { "type": "string", "maxLength": 200 },
+        "profitRecognized": { "type": "number" },
+        "lossRecognized": { "type": "number" },
+        "idempotencyKey": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["storeId", "date", "ts", "saleId", "customer", "item", "amount", "method", "note", "profitRecognized", "lossRecognized", "idempotencyKey", "createdBy", "createdAt", "updatedAt"]
+    },
+    "WarrantyClaim": {
+      "title": "WarrantyClaim",
+      "description": "Customer warranty claim tied to a sale record.",
+      "type": "object",
+      "properties": {
+        "storeId": { "type": "string", "enum": ["ghani_main"] },
+        "saleId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "date": { "type": "string", "maxLength": 60 },
+        "ts": { "type": "number" },
+        "issue": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "status": { "type": "string", "enum": ["Pending", "Done"] },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["storeId", "saleId", "date", "ts", "issue", "status", "createdBy", "createdAt", "updatedAt"]
+    },
+    "CustomerContact": {
+      "title": "CustomerContact",
+      "description": "Customer WhatsApp phone number directory.",
+      "type": "object",
+      "properties": {
+        "storeId": { "type": "string", "enum": ["ghani_main"] },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "normalizedName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "phone": { "type": "string", "minLength": 6, "maxLength": 24 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["storeId", "name", "normalizedName", "phone", "createdBy", "createdAt", "updatedAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable audit log for security, RBAC, and financial operations.",
+      "type": "object",
+      "properties": {
+        "storeId": { "type": "string", "enum": ["ghani_main"] },
+        "ts": { "type": "number" },
+        "action": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "module": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "targetId": { "type": "string", "maxLength": 128 },
+        "summary": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "actorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "actorEmail": { "type": "string", "maxLength": 160 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["storeId", "ts", "action", "module", "targetId", "summary", "actorUid", "actorEmail", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Authenticated user profiles with RBAC role and module permissions."
+    },
+    "/staffInvites/{inviteId}": {
+      "schema": { "$ref": "#/entities/StaffInvite" },
+      "description": "Pre-authorized staff email invitations managed by Admin."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/StoreSettings" },
+      "description": "Global store settings document (store)."
+    },
+    "/mobiles/{mobileId}": {
+      "schema": { "$ref": "#/entities/MobileDevice" },
+      "description": "Mobile device inventory (iPhone, Android, Keypad) with IMEI tracking."
+    },
+    "/accessories/{itemId}": {
+      "schema": { "$ref": "#/entities/AccessoryItem" },
+      "description": "Accessories inventory items."
+    },
+    "/sales/{saleId}": {
+      "schema": { "$ref": "#/entities/SaleRecord" },
+      "description": "Recorded sales transactions."
+    },
+    "/purchases/{purchaseId}": {
+      "schema": { "$ref": "#/entities/PurchaseRecord" },
+      "description": "Stock purchase transactions."
+    },
+    "/damages/{damageId}": {
+      "schema": { "$ref": "#/entities/DamageRecord" },
+      "description": "Damaged stock records."
+    },
+    "/accounts/{accountId}": {
+      "schema": { "$ref": "#/entities/AccountEntry" },
+      "description": "Cash, Bank, Expense, Investment, Receivable, Payable ledger entries."
+    },
+    "/creditSales/{creditSaleId}": {
+      "schema": { "$ref": "#/entities/CreditSale" },
+      "description": "Shop Khata item-wise credit sales."
+    },
+    "/creditPayments/{paymentId}": {
+      "schema": { "$ref": "#/entities/CreditPayment" },
+      "description": "Payments applied to Shop Khata credit sales."
+    },
+    "/claims/{claimId}": {
+      "schema": { "$ref": "#/entities/WarrantyClaim" },
+      "description": "Warranty claims against sales."
+    },
+    "/customers/{customerId}": {
+      "schema": { "$ref": "#/entities/CustomerContact" },
+      "description": "Customer WhatsApp phone book."
+    },
+    "/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Immutable audit trail of system actions."
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Ghani Online Store ERP",
+  "description": "Cloud-based mobile & accessories business ERP with POS, IMEI inventory, Shop Khata credit management, accounts, warranty tracking, and role-based access control.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

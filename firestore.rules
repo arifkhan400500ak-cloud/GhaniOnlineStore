@@ -1,0 +1,632 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 1 / Global Safety Net: Deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ==================== GLOBAL HELPERS ====================
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null &&
+        request.auth.token.email_verified == true &&
+        request.auth.token.email is string;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidEmailId(id) {
+      return id is string && id.size() >= 3 && id.size() <= 160 && id.matches('^[a-z0-9._%+\\-]+@[a-z0-9.\\-]+\\.[a-z]{2,}$');
+    }
+
+    function isBootstrappedAdmin() {
+      return isSignedIn() && request.auth.token.email.lower() == 'arifkhan400500.ak@gmail.com';
+    }
+
+    function userDocExists() {
+      return exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function userDoc() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isActiveUser() {
+      return isSignedIn() && (
+        isBootstrappedAdmin() ||
+        (userDocExists() && userDoc().active == true)
+      );
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        isBootstrappedAdmin() ||
+        (userDocExists() && userDoc().active == true && userDoc().role == 'admin')
+      );
+    }
+
+    function hasPerm(perm) {
+      return isAdmin() || (
+        isSignedIn() &&
+        userDocExists() &&
+        userDoc().active == true &&
+        userDoc().permissions is map &&
+        userDoc().permissions[perm] == true
+      );
+    }
+
+    function hasValidPermissionsMap(perms) {
+      return perms is map &&
+        perms.keys().hasAll(['dashboard', 'inventory', 'pos', 'sales', 'credit', 'purchases', 'damage', 'receivables', 'accounts', 'warranty', 'reports', 'rateList', 'backupMigration', 'settings']) &&
+        perms.keys().hasOnly(['dashboard', 'inventory', 'pos', 'sales', 'credit', 'purchases', 'damage', 'receivables', 'accounts', 'warranty', 'reports', 'rateList', 'backupMigration', 'settings']) &&
+        perms.dashboard is bool &&
+        perms.inventory is bool &&
+        perms.pos is bool &&
+        perms.sales is bool &&
+        perms.credit is bool &&
+        perms.purchases is bool &&
+        perms.damage is bool &&
+        perms.receivables is bool &&
+        perms.accounts is bool &&
+        perms.warranty is bool &&
+        perms.reports is bool &&
+        perms.rateList is bool &&
+        perms.backupMigration is bool &&
+        perms.settings is bool;
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'active', 'permissions', 'storeId', 'createdBy', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'active', 'permissions', 'storeId', 'createdBy', 'createdAt', 'updatedAt']) &&
+        data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        data.role in ['admin', 'staff'] &&
+        data.active is bool &&
+        hasValidPermissionsMap(data.permissions) &&
+        data.storeId == 'ghani_main' &&
+        data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidStaffInvite(data, inviteId) {
+      return data.keys().hasAll(['email', 'displayName', 'role', 'active', 'permissions', 'storeId', 'createdBy', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['email', 'displayName', 'role', 'active', 'permissions', 'storeId', 'createdBy', 'createdAt', 'updatedAt']) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 && data.email.lower() == inviteId &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        data.role in ['admin', 'staff'] &&
+        data.active is bool &&
+        hasValidPermissionsMap(data.permissions) &&
+        data.storeId == 'ghani_main' &&
+        data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidStoreSettings(data) {
+      return data.keys().hasAll(['storeId', 'storeName', 'currency', 'openingCash', 'openingBank', 'lowStock', 'remindDays', 'printerPaper', 'autoPrint', 'updatedBy', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['storeId', 'storeName', 'currency', 'openingCash', 'openingBank', 'lowStock', 'remindDays', 'printerPaper', 'autoPrint', 'updatedBy', 'createdAt', 'updatedAt']) &&
+        data.storeId == 'ghani_main' &&
+        data.storeName is string && data.storeName.size() >= 1 && data.storeName.size() <= 100 &&
+        data.currency == 'PKR' &&
+        data.openingCash is number && data.openingCash >= 0 &&
+        data.openingBank is number && data.openingBank >= 0 &&
+        data.lowStock is number && data.lowStock >= 0 &&
+        data.remindDays is number && data.remindDays >= 1 &&
+        data.printerPaper in ['58', '80', 'A4'] &&
+        data.autoPrint is bool &&
+        data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMobileDevice(data) {
+      return data.keys().hasAll(['storeId', 'name', 'type', 'brand', 'ram', 'storage', 'imei', 'barcode', 'cost', 'marketPrice', 'salePrice', 'good', 'damage', 'createdBy', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['storeId', 'legacyId', 'name', 'type', 'brand', 'ram', 'storage', 'imei', 'barcode', 'cost', 'marketPrice', 'salePrice', 'good', 'damage', 'createdBy', 'createdAt', 'updatedAt']) &&
+        data.storeId == 'ghani_main' &&
+        (!('legacyId' in data) || (data.legacyId is string && data.legacyId.size() <= 64)) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        data.type in ['iPhone', 'Android', 'Keypad'] &&
+        data.brand is string && data.brand.size() <= 60 &&
+        data.ram is string && data.ram.size() <= 30 &&
+        data.storage is string && data.storage.size() <= 30 &&
+        data.imei is string && data.imei.size() <= 20 &&
+        data.barcode is string && data.barcode.size() <= 64 &&
+        data.cost is number && data.cost >= 0 &&
+        data.marketPrice is number && data.marketPrice >= 0 &&
+        data.salePrice is number && data.salePrice >= 0 &&
+        data.good is number && data.good >= 0 &&
+        data.damage is number && data.damage >= 0 &&
+        data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAccessoryItem(data) {
+      return data.keys().hasAll(['storeId', 'name', 'cat', 'brand', 'barcode', 'cost', 'price', 'good', 'damage', 'createdBy', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['storeId', 'legacyId', 'name', 'cat', 'brand', 'barcode', 'cost', 'price', 'good', 'damage', 'createdBy', 'createdAt', 'updatedAt']) &&
+        data.storeId == 'ghani_main' &&
+        (!('legacyId' in data) || (data.legacyId is string && data.legacyId.size() <= 64)) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        data.cat is string && data.cat.size() <= 60 &&
+        data.brand is string && data.brand.size() <= 60 &&
+        data.barcode is string && data.barcode.size() <= 64 &&
+        data.cost is number && data.cost >= 0 &&
+        data.price is number && data.price >= 0 &&
+        data.good is number && data.good >= 0 &&
+        data.damage is number && data.damage >= 0 &&
+        data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSaleRecord(data) {
+      return data.keys().hasAll(['storeId', 'date', 'ts', 'type', 'item', 'imei', 'q', 'payment', 'defaultPrice', 'actualPrice', 'amount', 'profit', 'cost', 'customer', 'phone', 'wDays', 'idempotencyKey', 'createdBy', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['storeId', 'date', 'ts', 'type', 'item', 'imei', 'q', 'payment', 'defaultPrice', 'actualPrice', 'amount', 'profit', 'cost', 'customer', 'phone', 'wDays', 'mobileId', 'itemId', 'linkedAccountId', 'pos', 'discount', 'idempotencyKey', 'createdBy', 'createdAt', 'updatedAt']) &&
+        data.storeId == 'ghani_main' &&
+        data.date is string && data.date.size() <= 60 &&
+        data.ts is number && data.ts >= 0 &&
+        data.type in ['Mobile', 'Accessory'] &&
+        data.item is string && data.item.size() >= 1 && data.item.size() <= 140 &&
+        data.imei is string && data.imei.size() <= 20 &&
+        data.q is number && data.q > 0 &&
+        data.payment in ['Cash', 'Bank', 'Credit'] &&
+        data.defaultPrice is number && data.defaultPrice >= 0 &&
+        data.actualPrice is number && data.actualPrice >= 0 &&
+        data.amount is number && data.amount >= 0 &&
+        data.profit is number &&
+        data.cost is number && data.cost >= 0 &&
+        data.customer is string && data.customer.size() <= 100 &&
+        data.phone is string && data.phone.size() <= 24 &&
+        data.wDays is number && data.wDays >= 0 &&
+        (!('mobileId' in data) || (data.mobileId is string && data.mobileId.size() <= 128)) &&
+        (!('itemId' in data) || (data.itemId is string && data.itemId.size() <= 128)) &&
+        (!('linkedAccountId' in data) || (data.linkedAccountId is string && data.linkedAccountId.size() <= 128)) &&
+        (!('pos' in data) || data.pos is bool) &&
+        (!('discount' in data) || (data.discount is number && data.discount >= 0)) &&
+        data.idempotencyKey is string && data.idempotencyKey.size() >= 1 && data.idempotencyKey.size() <= 128 &&
+        data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPurchaseRecord(data) {
+      return data.keys().hasAll(['storeId', 'date', 'ts', 'type', 'item', 'imei', 'q', 'amount', 'payment', 'createdBy', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['storeId', 'date', 'ts', 'type', 'item', 'imei', 'mobileId', 'itemId', 'q', 'amount', 'payment', 'supplier', 'linkedAccountId', 'createdBy', 'createdAt', 'updatedAt']) &&
+        data.storeId == 'ghani_main' &&
+        data.date is string && data.date.size() <= 60 &&
+        data.ts is number && data.ts >= 0 &&
+        data.type in ['Mobile', 'Accessory'] &&
+        data.item is string && data.item.size() >= 1 && data.item.size() <= 140 &&
+        data.imei is string && data.imei.size() <= 20 &&
+        (!('mobileId' in data) || (data.mobileId is string && data.mobileId.size() <= 128)) &&
+        (!('itemId' in data) || (data.itemId is string && data.itemId.size() <= 128)) &&
+        data.q is number && data.q > 0 &&
+        data.amount is number && data.amount >= 0 &&
+        data.payment in ['Cash', 'Bank', 'Credit'] &&
+        (!('supplier' in data) || (data.supplier is string && data.supplier.size() <= 100)) &&
+        (!('linkedAccountId' in data) || (data.linkedAccountId is string && data.linkedAccountId.size() <= 128)) &&
+        data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidDamageRecord(data) {
+      return data.keys().hasAll(['storeId', 'date', 'ts', 'type', 'item', 'imei', 'q', 'value', 'reason', 'createdBy', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['storeId', 'date', 'ts', 'type', 'item', 'imei', 'q', 'value', 'reason', 'mobileId', 'itemId', 'createdBy', 'createdAt', 'updatedAt']) &&
+        data.storeId == 'ghani_main' &&
+        data.date is string && data.date.size() <= 60 &&
+        data.ts is number && data.ts >= 0 &&
+        data.type in ['Mobile', 'Accessory'] &&
+        data.item is string && data.item.size() >= 1 && data.item.size() <= 140 &&
+        data.imei is string && data.imei.size() <= 20 &&
+        data.q is number && data.q > 0 &&
+        data.value is number && data.value >= 0 &&
+        data.reason is string && data.reason.size() <= 200 &&
+        (!('mobileId' in data) || (data.mobileId is string && data.mobileId.size() <= 128)) &&
+        (!('itemId' in data) || (data.itemId is string && data.itemId.size() <= 128)) &&
+        data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAccountEntry(data) {
+      return data.keys().hasAll(['storeId', 'date', 'ts', 'type', 'person', 'desc', 'amount', 'method', 'createdBy', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['storeId', 'date', 'ts', 'type', 'person', 'desc', 'amount', 'method', 'linkedPurchaseId', 'createdBy', 'createdAt', 'updatedAt']) &&
+        data.storeId == 'ghani_main' &&
+        data.date is string && data.date.size() <= 60 &&
+        data.ts is number && data.ts >= 0 &&
+        data.type in ['investment', 'expense', 'receivable', 'payable', 'receive', 'pay', 'cashIn', 'cashOut', 'bankIn', 'bankOut', 'transferCashBank', 'transferBankCash'] &&
+        data.person is string && data.person.size() <= 100 &&
+        data.desc is string && data.desc.size() <= 240 &&
+        data.amount is number && data.amount > 0 &&
+        data.method in ['Cash', 'Bank', 'None'] &&
+        (!('linkedPurchaseId' in data) || (data.linkedPurchaseId is string && data.linkedPurchaseId.size() <= 128)) &&
+        data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCreditSale(data) {
+      return data.keys().hasAll(['storeId', 'date', 'ts', 'type', 'item', 'imei', 'q', 'customer', 'note', 'price', 'total', 'costTotal', 'totalProfit', 'paid', 'remaining', 'recognizedProfit', 'recognizedLoss', 'createdBy', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['storeId', 'sourceSaleId', 'date', 'ts', 'type', 'item', 'imei', 'q', 'customer', 'note', 'mobileId', 'itemId', 'price', 'total', 'costTotal', 'totalProfit', 'paid', 'remaining', 'recognizedProfit', 'recognizedLoss', 'createdBy', 'createdAt', 'updatedAt']) &&
+        data.storeId == 'ghani_main' &&
+        (!('sourceSaleId' in data) || (data.sourceSaleId is string && data.sourceSaleId.size() <= 128)) &&
+        data.date is string && data.date.size() <= 60 &&
+        data.ts is number && data.ts >= 0 &&
+        data.type in ['Mobile', 'Accessory'] &&
+        data.item is string && data.item.size() >= 1 && data.item.size() <= 140 &&
+        data.imei is string && data.imei.size() <= 20 &&
+        data.q is number && data.q > 0 &&
+        data.customer is string && data.customer.size() >= 1 && data.customer.size() <= 100 &&
+        data.note is string && data.note.size() <= 200 &&
+        (!('mobileId' in data) || (data.mobileId is string && data.mobileId.size() <= 128)) &&
+        (!('itemId' in data) || (data.itemId is string && data.itemId.size() <= 128)) &&
+        data.price is number && data.price >= 0 &&
+        data.total is number && data.total >= 0 &&
+        data.costTotal is number && data.costTotal >= 0 &&
+        data.totalProfit is number &&
+        data.paid is number && data.paid >= 0 &&
+        data.remaining is number && data.remaining >= 0 &&
+        data.recognizedProfit is number && data.recognizedProfit >= 0 &&
+        data.recognizedLoss is number && data.recognizedLoss >= 0 &&
+        data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCreditPayment(data) {
+      return data.keys().hasAll(['storeId', 'date', 'ts', 'saleId', 'customer', 'item', 'amount', 'method', 'note', 'profitRecognized', 'lossRecognized', 'idempotencyKey', 'createdBy', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['storeId', 'date', 'ts', 'saleId', 'customer', 'item', 'amount', 'method', 'note', 'profitRecognized', 'lossRecognized', 'idempotencyKey', 'createdBy', 'createdAt', 'updatedAt']) &&
+        data.storeId == 'ghani_main' &&
+        data.date is string && data.date.size() <= 60 &&
+        data.ts is number && data.ts >= 0 &&
+        data.saleId is string && data.saleId.size() >= 1 && data.saleId.size() <= 128 &&
+        data.customer is string && data.customer.size() >= 1 && data.customer.size() <= 100 &&
+        data.item is string && data.item.size() >= 1 && data.item.size() <= 140 &&
+        data.amount is number && data.amount > 0 &&
+        data.method in ['Cash', 'Bank'] &&
+        data.note is string && data.note.size() <= 200 &&
+        data.profitRecognized is number && data.profitRecognized >= 0 &&
+        data.lossRecognized is number && data.lossRecognized >= 0 &&
+        data.idempotencyKey is string && data.idempotencyKey.size() >= 1 && data.idempotencyKey.size() <= 128 &&
+        data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidWarrantyClaim(data) {
+      return data.keys().hasAll(['storeId', 'saleId', 'date', 'ts', 'issue', 'status', 'createdBy', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['storeId', 'saleId', 'date', 'ts', 'issue', 'status', 'createdBy', 'createdAt', 'updatedAt']) &&
+        data.storeId == 'ghani_main' &&
+        data.saleId is string && data.saleId.size() >= 1 && data.saleId.size() <= 128 &&
+        data.date is string && data.date.size() <= 60 &&
+        data.ts is number && data.ts >= 0 &&
+        data.issue is string && data.issue.size() >= 1 && data.issue.size() <= 300 &&
+        data.status in ['Pending', 'Done'] &&
+        data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCustomerContact(data) {
+      return data.keys().hasAll(['storeId', 'name', 'normalizedName', 'phone', 'createdBy', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['storeId', 'name', 'normalizedName', 'phone', 'createdBy', 'createdAt', 'updatedAt']) &&
+        data.storeId == 'ghani_main' &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+        data.normalizedName is string && data.normalizedName.size() >= 1 && data.normalizedName.size() <= 100 &&
+        data.phone is string && data.phone.size() >= 6 && data.phone.size() <= 24 &&
+        data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll(['storeId', 'ts', 'action', 'module', 'targetId', 'summary', 'actorUid', 'actorEmail', 'createdAt']) &&
+        data.keys().hasOnly(['storeId', 'ts', 'action', 'module', 'targetId', 'summary', 'actorUid', 'actorEmail', 'createdAt']) &&
+        data.storeId == 'ghani_main' &&
+        data.ts is number && data.ts >= 0 &&
+        data.action is string && data.action.size() >= 1 && data.action.size() <= 60 &&
+        data.module is string && data.module.size() >= 1 && data.module.size() <= 60 &&
+        data.targetId is string && data.targetId.size() <= 128 &&
+        data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 300 &&
+        data.actorUid is string && data.actorUid == request.auth.uid &&
+        data.actorEmail is string && data.actorEmail.size() <= 160 &&
+        data.createdAt == request.time;
+    }
+
+    // ==================== COLLECTION RULES ====================
+
+    // 1. Users (RBAC profiles with PII isolation)
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin() && existing().storeId == 'ghani_main';
+
+      allow create: if isSignedIn() && isValidId(userId) && isValidUserProfile(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        incoming().uid == userId &&
+        incoming().createdBy == request.auth.uid &&
+        (
+          (isBootstrappedAdmin() && userId == request.auth.uid && incoming().role == 'admin' && incoming().active == true) ||
+          (
+            userId == request.auth.uid &&
+            incoming().email.lower() == request.auth.token.email.lower() &&
+            exists(/databases/$(database)/documents/staffInvites/$(request.auth.token.email.lower())) &&
+            get(/databases/$(database)/documents/staffInvites/$(request.auth.token.email.lower())).data.active == true &&
+            incoming().role == get(/databases/$(database)/documents/staffInvites/$(request.auth.token.email.lower())).data.role &&
+            incoming().active == get(/databases/$(database)/documents/staffInvites/$(request.auth.token.email.lower())).data.active &&
+            incoming().permissions == get(/databases/$(database)/documents/staffInvites/$(request.auth.token.email.lower())).data.permissions
+          )
+        );
+
+      allow update: if isSignedIn() && isValidId(userId) && isValidUserProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().email == existing().email &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'role', 'active', 'permissions', 'updatedAt'])) ||
+          (request.auth.uid == userId && existing().active == true && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt']))
+        );
+
+      allow delete: if false;
+    }
+
+    // 2. Staff Invites (Admin creates/edits; invitee can read own invite by email)
+    match /staffInvites/{inviteId} {
+      allow get: if isSignedIn() && isValidEmailId(inviteId) && (isAdmin() || request.auth.token.email.lower() == inviteId);
+      allow list: if isAdmin() && existing().storeId == 'ghani_main';
+
+      allow create: if isAdmin() && isValidEmailId(inviteId) && isValidStaffInvite(incoming(), inviteId) &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isAdmin() && isValidEmailId(inviteId) && isValidStaffInvite(incoming(), inviteId) &&
+        incoming().email == existing().email &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'role', 'active', 'permissions', 'updatedAt']);
+
+      allow delete: if isAdmin() && isValidEmailId(inviteId);
+    }
+
+    // 3. Store Settings (Active staff can read; Admin only can write)
+    match /settings/{settingId} {
+      allow get: if isActiveUser() && isValidId(settingId);
+      allow list: if isActiveUser() && existing().storeId == 'ghani_main';
+
+      allow create: if isAdmin() && isValidId(settingId) && isValidStoreSettings(incoming()) &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isAdmin() && isValidId(settingId) && isValidStoreSettings(incoming()) &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['storeName', 'currency', 'openingCash', 'openingBank', 'lowStock', 'remindDays', 'printerPaper', 'autoPrint', 'updatedBy', 'updatedAt']);
+
+      allow delete: if false;
+    }
+
+    // 4. Mobiles Inventory
+    match /mobiles/{mobileId} {
+      allow get: if isActiveUser() && isValidId(mobileId);
+      allow list: if isActiveUser() && existing().storeId == 'ghani_main';
+
+      allow create: if (hasPerm('inventory') || hasPerm('backupMigration')) && isValidId(mobileId) && isValidMobileDevice(incoming()) &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isActiveUser() && isValidId(mobileId) && isValidMobileDevice(incoming()) &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'type', 'brand', 'ram', 'storage', 'imei', 'barcode', 'cost', 'marketPrice', 'salePrice', 'good', 'damage', 'updatedAt'])) ||
+          ((hasPerm('pos') || hasPerm('sales') || hasPerm('credit') || hasPerm('purchases') || hasPerm('damage')) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['good', 'damage', 'cost', 'updatedAt'])) ||
+          (hasPerm('inventory') &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'type', 'brand', 'ram', 'storage', 'imei', 'barcode', 'cost', 'marketPrice', 'salePrice', 'good', 'damage', 'updatedAt']))
+        );
+
+      allow delete: if isAdmin() && isValidId(mobileId);
+    }
+
+    // 5. Accessories Inventory
+    match /accessories/{itemId} {
+      allow get: if isActiveUser() && isValidId(itemId);
+      allow list: if isActiveUser() && existing().storeId == 'ghani_main';
+
+      allow create: if (hasPerm('inventory') || hasPerm('backupMigration')) && isValidId(itemId) && isValidAccessoryItem(incoming()) &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isActiveUser() && isValidId(itemId) && isValidAccessoryItem(incoming()) &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'cat', 'brand', 'barcode', 'cost', 'price', 'good', 'damage', 'updatedAt'])) ||
+          ((hasPerm('pos') || hasPerm('sales') || hasPerm('credit') || hasPerm('purchases') || hasPerm('damage')) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['good', 'damage', 'cost', 'updatedAt'])) ||
+          (hasPerm('inventory') &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'cat', 'brand', 'barcode', 'cost', 'price', 'good', 'damage', 'updatedAt']))
+        );
+
+      allow delete: if isAdmin() && isValidId(itemId);
+    }
+
+    // 6. Sales
+    match /sales/{saleId} {
+      allow get: if (hasPerm('sales') || hasPerm('pos') || hasPerm('reports') || hasPerm('warranty') || hasPerm('dashboard')) && isValidId(saleId);
+      allow list: if (hasPerm('sales') || hasPerm('pos') || hasPerm('reports') || hasPerm('warranty') || hasPerm('dashboard')) && existing().storeId == 'ghani_main';
+
+      allow create: if (hasPerm('pos') || hasPerm('sales') || hasPerm('backupMigration')) && isValidId(saleId) && isValidSaleRecord(incoming()) &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isAdmin() && isValidId(saleId) && isValidSaleRecord(incoming()) &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['actualPrice', 'amount', 'profit', 'phone', 'wDays', 'updatedAt']);
+
+      allow delete: if isAdmin() && isValidId(saleId);
+    }
+
+    // 7. Purchases
+    match /purchases/{purchaseId} {
+      allow get: if (hasPerm('purchases') || hasPerm('reports') || hasPerm('dashboard') || hasPerm('accounts')) && isValidId(purchaseId);
+      allow list: if (hasPerm('purchases') || hasPerm('reports') || hasPerm('dashboard') || hasPerm('accounts')) && existing().storeId == 'ghani_main';
+
+      allow create: if (hasPerm('purchases') || hasPerm('backupMigration')) && isValidId(purchaseId) && isValidPurchaseRecord(incoming()) &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isAdmin() && isValidId(purchaseId) && isValidPurchaseRecord(incoming()) &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['amount', 'updatedAt']);
+
+      allow delete: if isAdmin() && isValidId(purchaseId);
+    }
+
+    // 8. Damages
+    match /damages/{damageId} {
+      allow get: if (hasPerm('damage') || hasPerm('reports') || hasPerm('dashboard')) && isValidId(damageId);
+      allow list: if (hasPerm('damage') || hasPerm('reports') || hasPerm('dashboard')) && existing().storeId == 'ghani_main';
+
+      allow create: if (hasPerm('damage') || hasPerm('backupMigration')) && isValidId(damageId) && isValidDamageRecord(incoming()) &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(damageId);
+    }
+
+    // 9. Accounts (Cash, Bank, Expense, Investment, Receivable, Payable)
+    match /accounts/{accountId} {
+      allow get: if (hasPerm('accounts') || hasPerm('receivables') || hasPerm('reports') || hasPerm('dashboard')) && isValidId(accountId);
+      allow list: if (hasPerm('accounts') || hasPerm('receivables') || hasPerm('reports') || hasPerm('dashboard')) && existing().storeId == 'ghani_main';
+
+      allow create: if (hasPerm('accounts') || hasPerm('receivables') || hasPerm('pos') || hasPerm('sales') || hasPerm('purchases') || hasPerm('backupMigration')) &&
+        isValidId(accountId) && isValidAccountEntry(incoming()) &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isAdmin() && isValidId(accountId) && isValidAccountEntry(incoming()) &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['amount', 'desc', 'person', 'method', 'updatedAt']);
+
+      allow delete: if isAdmin() && isValidId(accountId);
+    }
+
+    // 10. Credit Sales (Shop Khata)
+    match /creditSales/{creditSaleId} {
+      allow get: if (hasPerm('credit') || hasPerm('reports') || hasPerm('dashboard')) && isValidId(creditSaleId);
+      allow list: if (hasPerm('credit') || hasPerm('reports') || hasPerm('dashboard')) && existing().storeId == 'ghani_main';
+
+      allow create: if (hasPerm('credit') || hasPerm('pos') || hasPerm('sales') || hasPerm('backupMigration')) &&
+        isValidId(creditSaleId) && isValidCreditSale(incoming()) &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if (hasPerm('credit') || isAdmin()) && isValidId(creditSaleId) && isValidCreditSale(incoming()) &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['paid', 'remaining', 'recognizedProfit', 'recognizedLoss', 'updatedAt']);
+
+      allow delete: if isAdmin() && isValidId(creditSaleId) && existing().paid == 0;
+    }
+
+    // 11. Credit Payments
+    match /creditPayments/{paymentId} {
+      allow get: if (hasPerm('credit') || hasPerm('accounts') || hasPerm('reports') || hasPerm('dashboard')) && isValidId(paymentId);
+      allow list: if (hasPerm('credit') || hasPerm('accounts') || hasPerm('reports') || hasPerm('dashboard')) && existing().storeId == 'ghani_main';
+
+      allow create: if (hasPerm('credit') || hasPerm('backupMigration')) && isValidId(paymentId) && isValidCreditPayment(incoming()) &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        existsAfter(/databases/$(database)/documents/creditSales/$(incoming().saleId));
+
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(paymentId);
+    }
+
+    // 12. Warranty Claims
+    match /claims/{claimId} {
+      allow get: if (hasPerm('warranty') || hasPerm('dashboard')) && isValidId(claimId);
+      allow list: if (hasPerm('warranty') || hasPerm('dashboard')) && existing().storeId == 'ghani_main';
+
+      allow create: if (hasPerm('warranty') || hasPerm('backupMigration')) && isValidId(claimId) && isValidWarrantyClaim(incoming()) &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if (hasPerm('warranty') || isAdmin()) && isValidId(claimId) && isValidWarrantyClaim(incoming()) &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'issue', 'updatedAt']);
+
+      allow delete: if isAdmin() && isValidId(claimId);
+    }
+
+    // 13. Customer Contacts (WhatsApp numbers)
+    match /customers/{customerId} {
+      allow get: if isActiveUser() && isValidId(customerId);
+      allow list: if isActiveUser() && existing().storeId == 'ghani_main';
+
+      allow create: if isActiveUser() && isValidId(customerId) && isValidCustomerContact(incoming()) &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isActiveUser() && isValidId(customerId) && isValidCustomerContact(incoming()) &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'phone', 'updatedAt']);
+
+      allow delete: if isAdmin() && isValidId(customerId);
+    }
+
+    // 14. Immutable Audit Logs
+    match /auditLogs/{logId} {
+      allow get: if isAdmin() && isValidId(logId);
+      allow list: if isAdmin() && existing().storeId == 'ghani_main';
+
+      allow create: if isActiveUser() && isValidId(logId) && isValidAuditLog(incoming());
+      allow update, delete: if false;
+    }
+  }
+}
