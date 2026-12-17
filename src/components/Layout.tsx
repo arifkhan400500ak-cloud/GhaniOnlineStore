@@ -52,14 +52,24 @@ export const Layout: React.FC<LayoutProps> = ({
   const menuRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    const onDocClick = (e: MouseEvent) => {
+    if (!menuOpen) return;
+    const onOutsidePointer = (e: PointerEvent) => {
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
         setMenuOpen(false);
       }
     };
-    document.addEventListener('click', onDocClick);
-    return () => document.removeEventListener('click', onDocClick);
-  }, []);
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setMenuOpen(false);
+      }
+    };
+    document.addEventListener('pointerdown', onOutsidePointer, true);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onOutsidePointer, true);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [menuOpen]);
 
   const visibleTabs = MAIN_NAV_TABS.filter((t) => can(t.perm));
   const isInventoryActive = ['inventory', 'iphone', 'android', 'keypad', 'accessories', 'rateList'].includes(
@@ -103,11 +113,13 @@ export const Layout: React.FC<LayoutProps> = ({
             <button
               type="button"
               className="profile-btn"
+              aria-haspopup="menu"
+              aria-expanded={menuOpen}
               onClick={() => setMenuOpen((v) => !v)}
             >
               {profile?.displayName ? profile.displayName.split(' ')[0] : isAdmin ? 'Admin' : 'Staff'} ▾
             </button>
-            <div className={`profile-menu${menuOpen ? ' open' : ''}`}>
+            <div className={`profile-menu${menuOpen ? ' open' : ''}`} role="menu">
               {(can('settings') || can('backupMigration')) && (
                 <button
                   type="button"
