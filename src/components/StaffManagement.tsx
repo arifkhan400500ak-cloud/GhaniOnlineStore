@@ -649,8 +649,8 @@ export const StaffManagement: React.FC = () => {
                           gap: 8,
                           padding: 10,
                           borderRadius: 10,
-                          border: `1px solid ${checked ? '#2563eb' : 'var(--line)'}`,
-                          background: checked ? '#eff6ff' : '#f8fafc',
+                          border: `1px solid ${checked ? 'rgba(99, 102, 241, 0.55)' : 'var(--line)'}`,
+                          background: checked ? 'rgba(99, 102, 241, 0.16)' : 'rgba(255, 255, 255, 0.03)',
                           cursor: roleInput === 'admin' ? 'not-allowed' : 'pointer',
                           margin: 0,
                         }}
@@ -663,10 +663,10 @@ export const StaffManagement: React.FC = () => {
                           style={{ width: 'auto', marginTop: 3 }}
                         />
                         <div>
-                          <div style={{ fontWeight: 700, color: '#0f172a', fontSize: 13 }}>
+                          <div style={{ fontWeight: 700, color: '#f8fafc', fontSize: 13 }}>
                             {info.label}
                           </div>
-                          <div style={{ fontSize: 11.5, color: '#64748b' }}>{info.description}</div>
+                          <div style={{ fontSize: 11.5, color: '#94a3b8' }}>{info.description}</div>
                         </div>
                       </label>
                     );

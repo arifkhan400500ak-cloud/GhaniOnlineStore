@@ -219,8 +219,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             style={{
               marginTop: 12,
               padding: 10,
-              border: '1px solid #dbeafe',
-              background: '#eff6ff',
+              border: '1px solid rgba(56, 189, 248, 0.3)',
+              background: 'rgba(56, 189, 248, 0.1)',
+              color: '#cbd5e1',
               borderRadius: 9,
             }}
           >
@@ -1120,8 +1121,9 @@ export const BackupMigrationPage: React.FC<{ onOpenSettingsModal?: () => void }>
             <div
               style={{
                 padding: 12,
-                border: '1px solid #bfdbfe',
-                background: '#eff6ff',
+                border: '1px solid rgba(56, 189, 248, 0.3)',
+                background: 'rgba(56, 189, 248, 0.1)',
+                color: '#cbd5e1',
                 borderRadius: 10,
               }}
             >
@@ -1205,13 +1207,13 @@ export const BackupMigrationPage: React.FC<{ onOpenSettingsModal?: () => void }>
             <div
               style={{
                 padding: 12,
-                border: '1px solid #fde68a',
-                background: '#fffbeb',
+                border: '1px solid rgba(245, 158, 11, 0.35)',
+                background: 'rgba(245, 158, 11, 0.12)',
                 borderRadius: 10,
                 marginBottom: 12,
               }}
             >
-              <b style={{ color: '#92400e' }}>
+              <b style={{ color: '#fcd34d' }}>
                 ⚠️ Cloud database already contains {cloudRecordCount} records.
               </b>
               <div className="muted" style={{ marginTop: 4 }}>
@@ -1261,8 +1263,9 @@ export const BackupMigrationPage: React.FC<{ onOpenSettingsModal?: () => void }>
                 marginTop: 12,
                 padding: 10,
                 borderRadius: 10,
-                background: '#dcfce7',
-                color: '#166534',
+                background: 'rgba(16, 185, 129, 0.15)',
+                border: '1px solid rgba(16, 185, 129, 0.35)',
+                color: '#6ee7b7',
                 fontWeight: 600,
               }}
             >

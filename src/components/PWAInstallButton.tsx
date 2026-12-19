@@ -40,7 +40,7 @@ export const PWAInstallButton: React.FC<{ compact?: boolean }> = ({ compact }) =
                   ×
                 </button>
               </div>
-              <p className="muted" style={{ fontSize: 14, lineHeight: 1.6, color: '#334155' }}>
+              <p className="muted" style={{ fontSize: 14, lineHeight: 1.6, color: '#cbd5e1' }}>
                 1. Tap the <strong>Share</strong> button in Safari toolbar.
                 <br />
                 2. Scroll down and tap <strong>Add to Home Screen</strong>.

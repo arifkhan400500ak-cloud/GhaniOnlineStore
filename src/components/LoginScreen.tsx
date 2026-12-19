@@ -48,8 +48,9 @@ export const LoginScreen: React.FC = () => {
               marginTop: 12,
               padding: 10,
               borderRadius: 10,
-              background: '#fef3c7',
-              color: '#92400e',
+              background: 'rgba(245, 158, 11, 0.14)',
+              border: '1px solid rgba(245, 158, 11, 0.35)',
+              color: '#fcd34d',
               fontWeight: 600,
             }}
           >
@@ -59,7 +60,7 @@ export const LoginScreen: React.FC = () => {
 
         {accessStatus === 'loading' && (
           <div style={{ marginTop: 24, padding: '14px 0' }}>
-            <div className="muted" style={{ fontWeight: 600, color: '#2563eb' }}>
+            <div className="muted" style={{ fontWeight: 600, color: '#818cf8' }}>
               ⏳ Verifying cloud session & permissions...
             </div>
           </div>
@@ -69,17 +70,17 @@ export const LoginScreen: React.FC = () => {
           <div style={{ marginTop: 18 }}>
             <div
               style={{
-                background: '#f8fafc',
-                border: '1px solid #e2e8f0',
+                background: 'rgba(255, 255, 255, 0.04)',
+                border: '1px solid rgba(255, 255, 255, 0.1)',
                 borderRadius: 12,
                 padding: '12px 14px',
                 fontSize: 12.5,
-                color: '#475569',
+                color: '#cbd5e1',
                 lineHeight: 1.5,
                 textAlign: 'left',
               }}
             >
-              <strong style={{ color: '#0f172a', display: 'block', marginBottom: 4 }}>
+              <strong style={{ color: '#f8fafc', display: 'block', marginBottom: 4 }}>
                 🔐 Secure Cloud Login
               </strong>
               Sign in with your authorized Admin or Staff Google account to access real-time store
@@ -104,12 +105,12 @@ export const LoginScreen: React.FC = () => {
           <div style={{ marginTop: 18 }}>
             <div
               style={{
-                background: '#fef3c7',
-                border: '1px solid #fde68a',
+                background: 'rgba(245, 158, 11, 0.12)',
+                border: '1px solid rgba(245, 158, 11, 0.35)',
                 borderRadius: 12,
                 padding: 12,
                 fontSize: 13,
-                color: '#92400e',
+                color: '#fde68a',
                 textAlign: 'left',
                 lineHeight: 1.5,
               }}
@@ -135,12 +136,12 @@ export const LoginScreen: React.FC = () => {
           <div style={{ marginTop: 18 }}>
             <div
               style={{
-                background: '#fee2e2',
-                border: '1px solid #fecaca',
+                background: 'rgba(244, 63, 94, 0.14)',
+                border: '1px solid rgba(244, 63, 94, 0.35)',
                 borderRadius: 12,
                 padding: 12,
                 fontSize: 13,
-                color: '#991b1b',
+                color: '#fda4af',
                 textAlign: 'left',
                 lineHeight: 1.5,
               }}

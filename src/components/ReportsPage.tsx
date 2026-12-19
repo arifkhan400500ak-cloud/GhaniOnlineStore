@@ -384,14 +384,14 @@ export const ReportsPage: React.FC = () => {
         </div>
 
         <div className="filterbar" style={{ margin: '12px 0' }}>
-          <label style={{ fontSize: 12, color: '#64748b' }}>From</label>
+          <label style={{ fontSize: 12, color: '#94a3b8' }}>From</label>
           <input
             id="ledgerFrom"
             type="date"
             value={ledgerFrom}
             onChange={(e) => setLedgerFrom(e.target.value)}
           />
-          <label style={{ fontSize: 12, color: '#64748b' }}>To</label>
+          <label style={{ fontSize: 12, color: '#94a3b8' }}>To</label>
           <input
             id="ledgerTo"
             type="date"
