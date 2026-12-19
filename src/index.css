@@ -2277,43 +2277,33 @@ main.erp-main {
   will-change: transform;
 }
 
-/* Scroll-triggered reveal base state */
+/* Scroll-triggered reveal: ALWAYS visible so no ERP data or table can ever hide */
 [data-reveal] {
-  opacity: 0;
-  transform: translate3d(0, 22px, 0) scale(0.985);
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
   transition:
-    opacity 0.62s cubic-bezier(0.22, 1, 0.36, 1) var(--reveal-delay, 0ms),
-    transform 0.72s cubic-bezier(0.22, 1, 0.36, 1) var(--reveal-delay, 0ms),
+    transform 0.52s cubic-bezier(0.22, 1, 0.36, 1) var(--reveal-delay, 0ms),
     border-color 0.22s ease,
     box-shadow 0.22s ease;
-  will-change: opacity, transform;
 }
-[data-reveal="fade"] {
-  transform: translate3d(0, 8px, 0);
+[data-reveal].scroll-enter-active {
+  animation: safeSlideUp 0.58s cubic-bezier(0.22, 1, 0.36, 1) var(--reveal-delay, 0ms) both;
 }
-[data-reveal="scale"] {
-  transform: translate3d(0, 18px, 0) scale(0.965);
-}
-[data-reveal="slide-left"] {
-  transform: translate3d(-18px, 0, 0);
-}
-[data-reveal="slide-right"] {
-  transform: translate3d(18px, 0, 0);
-}
-
-/* Revealed state (releases will-change for clean GPU memory) */
-[data-reveal][data-revealed="true"] {
-  opacity: 1;
-  transform: translate3d(0, 0, 0) scale(1);
-  will-change: auto;
+@keyframes safeSlideUp {
+  from {
+    transform: translate3d(0, 14px, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
 }
 
 /* Gentle hover elevation on revealed glass KPI cards */
-.bento-kpi-card[data-revealed="true"]:hover {
+.bento-kpi-card:hover {
   transform: translate3d(0, -3px, 0);
   transition-delay: 0ms;
 }
-.bento-panel[data-revealed="true"]:hover {
+.bento-panel:hover {
   transform: translate3d(0, -1px, 0);
   transition-delay: 0ms;
 }
@@ -2461,10 +2451,6 @@ header.erp-topbar[data-scrolled="true"] {
   );
   transition: opacity 0.28s ease;
   z-index: 0;
-}
-.glass-card > * {
-  position: relative;
-  z-index: 1;
 }
 .glass-card[data-spotlight="on"]::before {
   opacity: 1;

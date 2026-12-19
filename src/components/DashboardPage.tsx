@@ -17,6 +17,7 @@ import { useErpData } from '../contexts/ErpDataContext';
 import type { NavSectionId } from '../types/erp';
 import {
   accountBalances,
+  cashBankBalances,
   cleanPhone,
   formatPKR,
   lowStockList,
@@ -100,8 +101,6 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
 
   const [chartMode, setChartMode] = useState<'area' | 'bars'>('area');
   const [chartRange, setChartRange] = useState<7 | 14 | 30 | 90>(14);
-  const [salesPanelTab, setSalesPanelTab] = useState<'recent' | 'top'>('recent');
-  const [creditPanelTab, setCreditPanelTab] = useState<'reminders' | 'outstanding'>('reminders');
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
   const [hoveredDonut, setHoveredDonut] = useState<string | null>(null);
 
@@ -122,6 +121,13 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
   const metrics = useMemo(() => {
     const totals = outstandingTotals(accounts);
     const balances = accountBalances(accounts);
+    const cb = cashBankBalances({
+      settings,
+      sales: normalSales,
+      purchases,
+      accounts,
+      creditPayments,
+    });
 
     const salesT = normalSales.reduce((a, x) => a + (Number(x.amount) || 0), 0);
     const purT = purchases.reduce((a, x) => a + (Number(x.amount) || 0), 0);
@@ -141,6 +147,8 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
     const grossMarginPct = salesT > 0 ? Math.round((profit / salesT) * 100) : 0;
 
     return {
+      cash: cb.cash,
+      bank: cb.bank,
       salesT,
       purT,
       stockT,
@@ -153,9 +161,9 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
       outstanding,
       marginPct,
       grossMarginPct,
-      dashOutstanding: balances.filter((x) => x.receivableDue || x.payableDue).slice(0, 6),
+      dashOutstanding: balances.filter((x) => x.receivableDue || x.payableDue).slice(0, 12),
     };
-  }, [accounts, normalSales, purchases, accessories, mobiles]);
+  }, [settings, accounts, normalSales, purchases, accessories, mobiles, creditPayments]);
 
   const chartData = useMemo(() => {
     const bucketCount = chartRange === 90 ? 15 : chartRange === 30 ? 15 : chartRange;
@@ -406,6 +414,16 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
             <span className="bento-pulse-dot" style={{ background: '#10b981' }} />
             <span className="bento-pulse-label">Today Profit</span>
             <AnimatedPKR value={pulseStats.todayProfit} className="bento-pulse-val font-num" />
+          </div>
+          <div className="bento-pulse-item">
+            <span className="bento-pulse-dot" style={{ background: '#38bdf8' }} />
+            <span className="bento-pulse-label">Cash</span>
+            <AnimatedPKR id="dCash" value={metrics.cash} className="bento-pulse-val font-num" />
+          </div>
+          <div className="bento-pulse-item">
+            <span className="bento-pulse-dot" style={{ background: '#a855f7' }} />
+            <span className="bento-pulse-label">Bank</span>
+            <AnimatedPKR id="dBank" value={metrics.bank} className="bento-pulse-val font-num" />
           </div>
           <div className="bento-pulse-item">
             <span className="bento-pulse-dot" style={{ background: '#f59e0b' }} />
@@ -1018,9 +1036,9 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
         </div>
       </div>
 
-      {/* Bottom 3-Column Bento Row */}
+      {/* Bottom 3-Column Bento Row: Recent Sales + Top Selling + Low Stock (ALL visible) */}
       <div className="bento-bottom-row">
-        {/* Col 1: Recent Sales / Top Selling Items */}
+        {/* Col 1: Recent Sales */}
         <div
           className="glass-card bento-panel"
           data-reveal="slide-up"
@@ -1028,238 +1046,129 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
         >
           <div className="bento-panel-head" style={{ marginBottom: 10 }}>
             <div>
-              <h3 className="bento-panel-title">
-                {salesPanelTab === 'recent' ? 'Recent Sales' : 'Top Selling Items'}
-              </h3>
-              <div className="bento-panel-sub">
-                {salesPanelTab === 'recent' ? 'Latest transactions' : 'By units sold'}
-              </div>
+              <h3 className="bento-panel-title">Recent Sales</h3>
+              <div className="bento-panel-sub">Latest transactions</div>
             </div>
-            <div className="bento-seg">
-              <button
-                type="button"
-                className={salesPanelTab === 'recent' ? 'active' : undefined}
-                onClick={() => setSalesPanelTab('recent')}
-              >
-                Recent
-              </button>
-              <button
-                type="button"
-                className={salesPanelTab === 'top' ? 'active' : undefined}
-                onClick={() => setSalesPanelTab('top')}
-              >
-                Top
-              </button>
-            </div>
+            <button
+              type="button"
+              className="btn light btn-sm"
+              onClick={() =>
+                can('sales') ? onNavigate('sales') : showToast('Permission restricted by Admin.', false)
+              }
+            >
+              View all
+            </button>
           </div>
 
-          {salesPanelTab === 'recent' ? (
-            <div key="recent" className="panel-swap-in" style={{ overflowX: 'auto' }}>
-              <table className="bento-table">
-                <thead>
+          <div style={{ overflowX: 'auto' }}>
+            <table className="bento-table">
+              <thead>
+                <tr>
+                  <th>Item</th>
+                  <th>Pay</th>
+                  <th style={{ textAlign: 'right' }}>Amount</th>
+                </tr>
+              </thead>
+              <tbody>
+                {recentSales.length === 0 ? (
                   <tr>
-                    <th>Item</th>
-                    <th>Pay</th>
-                    <th style={{ textAlign: 'right' }}>Amount</th>
+                    <td colSpan={3} className="muted" style={{ textAlign: 'center', padding: 18 }}>
+                      No sales recorded yet.
+                    </td>
                   </tr>
-                </thead>
-                <tbody>
-                  {recentSales.length === 0 ? (
-                    <tr>
-                      <td colSpan={3} className="muted" style={{ textAlign: 'center', padding: 18 }}>
-                        No sales recorded yet.
+                ) : (
+                  recentSales.map((s) => (
+                    <tr key={s.id}>
+                      <td>
+                        <div style={{ fontWeight: 600, color: '#f1f5f9', maxWidth: 165, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {s.item}
+                        </div>
+                        <div style={{ fontSize: 11, color: '#94a3b8' }}>
+                          {s.customer || 'Walk-in'} · ×{s.q}
+                        </div>
+                      </td>
+                      <td>
+                        <span
+                          className={`pill ${
+                            s.payment === 'Cash'
+                              ? 'green'
+                              : s.payment === 'Bank'
+                                ? 'amber'
+                                : 'red'
+                          }`}
+                        >
+                          {s.payment}
+                        </span>
+                      </td>
+                      <td style={{ textAlign: 'right' }} className="font-num">
+                        <div style={{ fontWeight: 600, color: '#fff' }}>{formatPKR(s.amount)}</div>
+                        <div style={{ fontSize: 11, color: Number(s.profit) >= 0 ? '#34d399' : '#fb7185' }}>
+                          {Number(s.profit) >= 0 ? '+' : ''}
+                          {formatPKR(s.profit)}
+                        </div>
                       </td>
                     </tr>
-                  ) : (
-                    recentSales.map((s) => (
-                      <tr key={s.id}>
-                        <td>
-                          <div style={{ fontWeight: 600, color: '#f1f5f9', maxWidth: 165, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                            {s.item}
-                          </div>
-                          <div style={{ fontSize: 11, color: '#64748b' }}>
-                            {s.customer || 'Walk-in'} · ×{s.q}
-                          </div>
-                        </td>
-                        <td>
-                          <span
-                            className={`pill ${
-                              s.payment === 'Cash'
-                                ? 'green'
-                                : s.payment === 'Bank'
-                                  ? 'amber'
-                                  : 'red'
-                            }`}
-                          >
-                            {s.payment}
-                          </span>
-                        </td>
-                        <td style={{ textAlign: 'right' }} className="font-num">
-                          <div style={{ fontWeight: 600, color: '#fff' }}>{formatPKR(s.amount)}</div>
-                          <div style={{ fontSize: 11, color: Number(s.profit) >= 0 ? '#34d399' : '#fb7185' }}>
-                            {Number(s.profit) >= 0 ? '+' : ''}
-                            {formatPKR(s.profit)}
-                          </div>
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-          ) : (
-            <div key="top" id="dTop" className="mini-list panel-swap-in" style={{ marginTop: 6 }}>
-              {topSelling.top.length === 0 ? (
-                <div className="muted">No sales yet.</div>
-              ) : (
-                topSelling.top.map(([n, q]) => (
-                  <div key={n} style={{ padding: '4px 0' }}>
-                    <div
-                      style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        gap: 8,
-                        fontSize: 13,
-                        color: '#e2e8f0',
-                      }}
-                    >
-                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        {n}
-                      </span>
-                      <b className="font-num" style={{ color: '#fff' }}>
-                        {q}
-                      </b>
-                    </div>
-                    <div className="bento-bar-track">
-                      <div
-                        className="bento-bar-fill"
-                        style={{ width: `${(q / topSelling.maxQ) * 100}%` }}
-                      />
-                    </div>
-                  </div>
-                ))
-              )}
-            </div>
-          )}
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
 
-        {/* Col 2: Credit Reminders / Outstanding Summary */}
+        {/* Col 2: Top Selling Items */}
         <div
           className="glass-card bento-panel"
           data-reveal="slide-up"
-          style={{ ['--reveal-delay' as string]: '110ms' }}
+          style={{ ['--reveal-delay' as string]: '90ms' }}
         >
           <div className="bento-panel-head" style={{ marginBottom: 10 }}>
             <div>
-              <h3 className="bento-panel-title">
-                {creditPanelTab === 'reminders' ? 'Credit Reminders' : 'Outstanding'}
-              </h3>
-              <div className="bento-panel-sub">
-                {creditPanelTab === 'reminders' ? (
-                  <>
-                    Overdue ≥{' '}
-                    <input
-                      id="remDays"
-                      type="number"
-                      min="1"
-                      className="bento-inline-input font-num"
-                      value={remDaysInput}
-                      onChange={(e) => handleRemindDaysChange(e.target.value)}
-                    />{' '}
-                    days
-                  </>
-                ) : (
-                  'Receivables & payables'
-                )}
-              </div>
-            </div>
-            <div className="bento-seg">
-              <button
-                type="button"
-                className={creditPanelTab === 'reminders' ? 'active' : undefined}
-                onClick={() => setCreditPanelTab('reminders')}
-              >
-                Due
-              </button>
-              <button
-                type="button"
-                className={creditPanelTab === 'outstanding' ? 'active' : undefined}
-                onClick={() => setCreditPanelTab('outstanding')}
-              >
-                Summary
-              </button>
+              <h3 className="bento-panel-title">Top Selling Items</h3>
+              <div className="bento-panel-sub">By units sold</div>
             </div>
           </div>
 
-          {creditPanelTab === 'reminders' ? (
-            <div key="reminders" id="dRemind" className="mini-list panel-swap-in">
-              {overdue.length === 0 ? (
-                <div className="muted" style={{ padding: '14px 0', textAlign: 'center' }}>
-                  No overdue credit balances.
-                </div>
-              ) : (
-                overdue.map((o) => (
-                  <div key={o.g.key} className="mini-row">
-                    <div style={{ minWidth: 0 }}>
-                      <div style={{ fontWeight: 600, color: '#f1f5f9', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        {o.g.name}
-                      </div>
-                      <div style={{ fontSize: 11.5, color: '#64748b' }}>
-                        {o.days} days since last payment
-                      </div>
-                    </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
-                      <span className="debit font-num" style={{ fontSize: 12.5 }}>
-                        {formatPKR(o.g.rem)}
-                      </span>
-                      <button
-                        type="button"
-                        className="btn green btn-sm"
-                        title="Send WhatsApp reminder"
-                        onClick={() => sendReminderWhatsApp(o.g.name, o.g.rem, o.g.key)}
-                      >
-                        <MessageCircle size={12} />
-                        WA
-                      </button>
-                    </div>
+          <div id="dTop" className="mini-list" style={{ marginTop: 6 }}>
+            {topSelling.top.length === 0 ? (
+              <div className="muted" style={{ padding: '14px 0', textAlign: 'center' }}>
+                No sales yet.
+              </div>
+            ) : (
+              topSelling.top.map(([n, q]) => (
+                <div key={n} style={{ padding: '4px 0' }}>
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      gap: 8,
+                      fontSize: 13,
+                      color: '#e2e8f0',
+                    }}
+                  >
+                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {n}
+                    </span>
+                    <b className="font-num" style={{ color: '#fff' }}>
+                      {q}
+                    </b>
                   </div>
-                ))
-              )}
-            </div>
-          ) : (
-            <div key="outstanding" id="dashOutstanding" className="mini-list panel-swap-in">
-              {metrics.dashOutstanding.length === 0 ? (
-                <div className="muted" style={{ padding: '14px 0', textAlign: 'center' }}>
-                  No outstanding balances.
-                </div>
-              ) : (
-                metrics.dashOutstanding.map((x) => (
-                  <div key={x.person} className="mini-row">
-                    <span style={{ color: '#e2e8f0', fontWeight: 500 }}>{x.person}</span>
-                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-                      {x.receivableDue > 0 && (
-                        <span className="pill green font-num">
-                          Get {formatPKR(x.receivableDue)}
-                        </span>
-                      )}
-                      {x.payableDue > 0 && (
-                        <span className="pill red font-num">
-                          Pay {formatPKR(x.payableDue)}
-                        </span>
-                      )}
-                    </div>
+                  <div className="bento-bar-track">
+                    <div
+                      className="bento-bar-fill"
+                      style={{ width: `${(q / topSelling.maxQ) * 100}%` }}
+                    />
                   </div>
-                ))
-              )}
-            </div>
-          )}
+                </div>
+              ))
+            )}
+          </div>
         </div>
 
         {/* Col 3: Low Stock Alerts */}
         <div
           className="glass-card bento-panel"
           data-reveal="slide-up"
-          style={{ ['--reveal-delay' as string]: '180ms' }}
+          style={{ ['--reveal-delay' as string]: '140ms' }}
         >
           <div className="bento-panel-head" style={{ marginBottom: 10 }}>
             <div>
@@ -1291,11 +1200,137 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
                     <div style={{ color: '#f1f5f9', fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                       {x.name}
                     </div>
-                    <div style={{ fontSize: 11, color: '#64748b' }}>{x.kind}</div>
+                    <div style={{ fontSize: 11, color: '#94a3b8' }}>{x.kind}</div>
                   </div>
                   <span className={`pill font-num ${x.qty === 0 ? 'red' : 'amber'}`}>
                     {x.qty === 0 ? 'Out of stock' : `${x.qty} left`}
                   </span>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Second Row: Credit Reminders + Outstanding Summary (BOTH visible) */}
+      <div
+        className="bento-bottom-row"
+        style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))' }}
+      >
+        {/* Credit Reminders */}
+        <div
+          className="glass-card bento-panel"
+          data-reveal="slide-up"
+          style={{ ['--reveal-delay' as string]: '60ms' }}
+        >
+          <div className="bento-panel-head" style={{ marginBottom: 10 }}>
+            <div>
+              <h3 className="bento-panel-title">Credit Reminders</h3>
+              <div className="bento-panel-sub">
+                Overdue ≥{' '}
+                <input
+                  id="remDays"
+                  type="number"
+                  min="1"
+                  className="bento-inline-input font-num"
+                  value={remDaysInput}
+                  onChange={(e) => handleRemindDaysChange(e.target.value)}
+                />{' '}
+                days
+              </div>
+            </div>
+            <button
+              type="button"
+              className="btn light btn-sm"
+              onClick={() =>
+                can('credit') ? onNavigate('credit') : showToast('Permission restricted by Admin.', false)
+              }
+            >
+              Open Khata
+            </button>
+          </div>
+
+          <div id="dRemind" className="mini-list">
+            {overdue.length === 0 ? (
+              <div className="muted" style={{ padding: '14px 0', textAlign: 'center' }}>
+                No overdue credit balances.
+              </div>
+            ) : (
+              overdue.map((o) => (
+                <div key={o.g.key} className="mini-row">
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontWeight: 600, color: '#f1f5f9', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {o.g.name}
+                    </div>
+                    <div style={{ fontSize: 11.5, color: '#94a3b8' }}>
+                      {o.days} days since last payment
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+                    <span className="debit font-num" style={{ fontSize: 12.5 }}>
+                      {formatPKR(o.g.rem)}
+                    </span>
+                    <button
+                      type="button"
+                      className="btn green btn-sm"
+                      title="Send WhatsApp reminder"
+                      onClick={() => sendReminderWhatsApp(o.g.name, o.g.rem, o.g.key)}
+                    >
+                      <MessageCircle size={12} />
+                      WA
+                    </button>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+
+        {/* Outstanding Summary */}
+        <div
+          className="glass-card bento-panel"
+          data-reveal="slide-up"
+          style={{ ['--reveal-delay' as string]: '120ms' }}
+        >
+          <div className="bento-panel-head" style={{ marginBottom: 10 }}>
+            <div>
+              <h3 className="bento-panel-title">Outstanding Summary</h3>
+              <div className="bento-panel-sub">Receivables &amp; payables</div>
+            </div>
+            <button
+              type="button"
+              className="btn light btn-sm"
+              onClick={() =>
+                can('receivables')
+                  ? onNavigate('receivables')
+                  : showToast('Permission restricted by Admin.', false)
+              }
+            >
+              View all
+            </button>
+          </div>
+
+          <div id="dashOutstanding" className="mini-list">
+            {metrics.dashOutstanding.length === 0 ? (
+              <div className="muted" style={{ padding: '14px 0', textAlign: 'center' }}>
+                No outstanding balances.
+              </div>
+            ) : (
+              metrics.dashOutstanding.map((x) => (
+                <div key={x.person} className="mini-row">
+                  <span style={{ color: '#e2e8f0', fontWeight: 500 }}>{x.person}</span>
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                    {x.receivableDue > 0 && (
+                      <span className="pill green font-num">
+                        Get {formatPKR(x.receivableDue)}
+                      </span>
+                    )}
+                    {x.payableDue > 0 && (
+                      <span className="pill red font-num">
+                        Pay {formatPKR(x.payableDue)}
+                      </span>
+                    )}
+                  </div>
                 </div>
               ))
             )}

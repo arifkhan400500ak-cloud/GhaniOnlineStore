@@ -1,18 +1,5 @@
 import { useEffect, type RefObject } from 'react';
 
-const REVEAL_SELECTOR = '[data-reveal]';
-const AUTO_REVEAL_SELECTOR = [
-  '.panel',
-  '.glass-card',
-  '.report-card',
-  '.ledger-card',
-  '.stat-card',
-  '.tablewrap',
-  '.page-title',
-].join(', ');
-
-const EXCLUDED_ANCESTOR = '.modal, .modalbox, .kh-sheet, .erp-sidebar, .profile-menu, .no-reveal';
-
 function prefersReducedMotion(): boolean {
   if (typeof window === 'undefined' || !window.matchMedia) return false;
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -24,12 +11,14 @@ function isFinePointer(): boolean {
 }
 
 /**
- * Advanced motion & scroll coordinator for the ERP shell:
- * 1. rAF-throttled scroll progress hairline & multi-layer ambient parallax.
- * 2. Scroll-linked sticky topbar compression (`data-scrolled="true"`).
- * 3. Floating scroll-to-top visibility toggle (`--show-scroll-top`).
- * 4. IntersectionObserver + MutationObserver reveals that never flicker on live updates.
- * 5. Cursor-tracking glass spotlight sheen & micro-tilt on desktop KPI cards.
+ * Safe, zero-data-loss motion & scroll coordinator:
+ * - NEVER hides panels, tables, or records at opacity: 0. Every ERP section,
+ *   row, and card is guaranteed 100% visible at all times.
+ * - Drives rAF-throttled scroll progress hairline & multi-layer ambient parallax.
+ * - Updates sticky topbar compact state & floating back-to-top button visibility.
+ * - Triggers subtle, non-blocking slide-up entrance polish via CSS class
+ *   (`reveal-entered`) without ever gating visibility on IntersectionObserver.
+ * - Drives desktop cursor spotlight sheen & micro-tilt on glass cards.
  */
 export function useScrollReveal(
   containerRef: RefObject<HTMLElement | null>,
@@ -82,7 +71,7 @@ export function useScrollReveal(
             const vh = window.innerHeight || 800;
             const deltaFromCenter = rect.top + rect.height / 2 - vh / 2;
             const rawOffset = deltaFromCenter * speed;
-            const clamped = Math.max(-16, Math.min(16, rawOffset));
+            const clamped = Math.max(-14, Math.min(14, rawOffset));
             node.style.setProperty('--px-offset', `${clamped.toFixed(2)}px`);
           });
         }
@@ -104,124 +93,46 @@ export function useScrollReveal(
     };
   }, [containerRef, activeKey, onScrolledChange]);
 
-  // 2. Scroll-triggered reveals with IntersectionObserver + MutationObserver
+  // 2. Non-blocking scroll-triggered entrance accent (elements ALWAYS stay visible)
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
 
-    const reduced = prefersReducedMotion();
-    const observedSet = new WeakSet<Element>();
-    const revealTimers = new Set<number>();
-
-    const markRevealed = (el: HTMLElement) => {
-      if (el.dataset.revealed === 'true') return;
+    // Immediately ensure every element is marked revealed so nothing can ever stay invisible
+    const targets = container.querySelectorAll<HTMLElement>('[data-reveal]');
+    targets.forEach((el) => {
       el.dataset.revealed = 'true';
-    };
+    });
 
-    const tagAutoTargets = () => {
-      const candidates = container.querySelectorAll<HTMLElement>(AUTO_REVEAL_SELECTOR);
-      candidates.forEach((el) => {
-        if (el.hasAttribute('data-reveal')) return;
-        if (el.closest(EXCLUDED_ANCESTOR)) return;
-        if (el.parentElement?.closest('[data-reveal]')) return;
-        el.setAttribute('data-reveal', 'slide-up');
-      });
-    };
+    if (prefersReducedMotion() || typeof IntersectionObserver === 'undefined') return;
 
-    tagAutoTargets();
-
-    if (reduced || typeof IntersectionObserver === 'undefined') {
-      container.querySelectorAll<HTMLElement>(REVEAL_SELECTOR).forEach(markRevealed);
-      return;
-    }
-
+    const seen = new WeakSet<Element>();
     const observer = new IntersectionObserver(
       (entries) => {
-        let batchIdx = 0;
         entries.forEach((entry) => {
           if (!entry.isIntersecting) return;
           const el = entry.target as HTMLElement;
-          if (!el.style.getPropertyValue('--reveal-delay')) {
-            const delay = Math.min(280, batchIdx * 48);
-            el.style.setProperty('--reveal-delay', `${delay}ms`);
+          if (!seen.has(el)) {
+            seen.add(el);
+            el.classList.add('scroll-enter-active');
           }
-          batchIdx += 1;
-          markRevealed(el);
           observer.unobserve(el);
         });
       },
-      {
-        threshold: 0.05,
-        rootMargin: '0px 0px -24px 0px',
-      }
+      { threshold: 0.04, rootMargin: '0px 0px 40px 0px' }
     );
 
-    const registerElements = () => {
-      tagAutoTargets();
-      const targets = container.querySelectorAll<HTMLElement>(REVEAL_SELECTOR);
-      const vh = window.innerHeight || 800;
-
-      let aboveFoldIdx = 0;
-      targets.forEach((el) => {
-        if (el.closest(EXCLUDED_ANCESTOR)) {
-          markRevealed(el);
-          return;
-        }
-        if (el.dataset.revealed === 'true' || observedSet.has(el)) return;
-
-        observedSet.add(el);
-        const rect = el.getBoundingClientRect();
-        if (rect.top < vh * 0.96 && rect.bottom > 0) {
-          if (!el.style.getPropertyValue('--reveal-delay')) {
-            const delay = Math.min(300, aboveFoldIdx * 52);
-            el.style.setProperty('--reveal-delay', `${delay}ms`);
-          }
-          aboveFoldIdx += 1;
-          const t = window.setTimeout(() => {
-            window.requestAnimationFrame(() => {
-              markRevealed(el);
-              observer.unobserve(el);
-            });
-          }, 24);
-          revealTimers.add(t);
-        } else {
-          observer.observe(el);
-        }
-      });
-    };
-
-    registerElements();
-
-    let moTimer: number | null = null;
-    const mutationObserver = new MutationObserver(() => {
-      if (moTimer !== null) return;
-      moTimer = window.setTimeout(() => {
-        moTimer = null;
-        registerElements();
-      }, 60);
+    targets.forEach((el) => {
+      const rect = el.getBoundingClientRect();
+      if (rect.top >= (window.innerHeight || 800)) {
+        observer.observe(el);
+      } else {
+        seen.add(el);
+        el.classList.add('scroll-enter-active');
+      }
     });
 
-    mutationObserver.observe(container, { childList: true, subtree: true });
-
-    const safetyTimer = window.setTimeout(() => {
-      const vh = window.innerHeight || 800;
-      container.querySelectorAll<HTMLElement>(REVEAL_SELECTOR).forEach((el) => {
-        if (el.dataset.revealed === 'true') return;
-        const rect = el.getBoundingClientRect();
-        if (rect.top < vh + 40) {
-          markRevealed(el);
-          observer.unobserve(el);
-        }
-      });
-    }, 900);
-
-    return () => {
-      observer.disconnect();
-      mutationObserver.disconnect();
-      if (moTimer !== null) window.clearTimeout(moTimer);
-      window.clearTimeout(safetyTimer);
-      revealTimers.forEach((id) => window.clearTimeout(id));
-    };
+    return () => observer.disconnect();
   }, [containerRef, activeKey]);
 
   // 3. Desktop cursor spotlight sheen & micro-tilt on glass cards
@@ -229,6 +140,7 @@ export function useScrollReveal(
     const container = containerRef.current;
     if (!container || prefersReducedMotion() || !isFinePointer()) return;
 
+    const EXCLUDED_ANCESTOR = '.modal, .modalbox, .kh-sheet, .erp-sidebar, .profile-menu';
     let activeCard: HTMLElement | null = null;
 
     const resetCard = (card: HTMLElement | null) => {
@@ -257,12 +169,11 @@ export function useScrollReveal(
       card.style.setProperty('--my', `${y.toFixed(1)}px`);
       card.dataset.spotlight = 'on';
 
-      // Subtle 3D tilt only on compact KPI cards
       if (card.classList.contains('bento-kpi-card')) {
-        const px = (x / rect.width) - 0.5;
-        const py = (y / rect.height) - 0.5;
-        card.style.setProperty('--tilt-x', `${(-py * 5.2).toFixed(2)}deg`);
-        card.style.setProperty('--tilt-y', `${(px * 5.2).toFixed(2)}deg`);
+        const px = x / rect.width - 0.5;
+        const py = y / rect.height - 0.5;
+        card.style.setProperty('--tilt-x', `${(-py * 4.5).toFixed(2)}deg`);
+        card.style.setProperty('--tilt-y', `${(px * 4.5).toFixed(2)}deg`);
       }
     };
 

@@ -10,28 +10,19 @@ interface AnimatedPKRProps {
 }
 
 /**
- * Smoothly rolls a live numeric PKR figure using requestAnimationFrame and
- * quartic ease-out. Always settles on the exact real Firestore value and
- * respects prefers-reduced-motion.
+ * Displays the real PKR value immediately on mount (never flashing Rs. 0),
+ * and smoothly interpolates whenever live Firestore values change.
  */
 export const AnimatedPKR: React.FC<AnimatedPKRProps> = ({
   value,
-  duration = 750,
+  duration = 520,
   className,
   id,
   style,
 }) => {
   const safeTarget = Number.isFinite(value) ? value : 0;
-  const [display, setDisplay] = useState<number>(() => {
-    if (
-      typeof window !== 'undefined' &&
-      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-    ) {
-      return safeTarget;
-    }
-    return 0;
-  });
-  const currentRef = useRef<number>(display);
+  const [display, setDisplay] = useState<number>(safeTarget);
+  const currentRef = useRef<number>(safeTarget);
 
   useEffect(() => {
     const reduced =
@@ -51,12 +42,12 @@ export const AnimatedPKR: React.FC<AnimatedPKRProps> = ({
       return;
     }
 
+    // First real data jump from 0 snaps smoothly without dragging
     let rafId = 0;
     const start = performance.now();
 
     const step = (now: number) => {
       const t = Math.min(1, (now - start) / duration);
-      // Quartic ease-out for silky deceleration into exact PKR figure
       const eased = 1 - Math.pow(1 - t, 4);
       const val = from + (to - from) * eased;
       currentRef.current = val;
@@ -90,7 +81,7 @@ interface AnimatedPercentProps {
 
 export const AnimatedPercent: React.FC<AnimatedPercentProps> = ({
   value,
-  duration = 700,
+  duration = 480,
   className,
 }) => {
   const safeTarget = Number.isFinite(value) ? value : 0;
